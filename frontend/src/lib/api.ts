@@ -39,7 +39,10 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
   if (!(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
   if (session?.access_token) headers.set("Authorization", `Bearer ${session.access_token}`);
   const response = await fetch(`${API_BASE}${path}`, { ...init, headers, cache: "no-store" });
-  if (response.status === 401 && retry && session?.refresh_token && !path.startsWith("/auth/")) {
+  // Only the endpoints that hand out tokens are left alone; everything else (including /auth/me)
+  // gets a fresh token and is tried once more.
+  const issuesTokens = path.startsWith("/auth/refresh") || path.startsWith("/auth/personal-session");
+  if (response.status === 401 && retry && session?.refresh_token && !issuesTokens) {
     const refreshed = await fetch(`${API_BASE}/auth/refresh`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ refresh_token: session.refresh_token }),
@@ -49,8 +52,10 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
       writeSession({ ...session, ...tokens });
       return request<T>(path, init, false);
     }
+    // The refresh token ran out too: reopen the owner's session in place and try again.
     writeSession(null);
-    window.dispatchEvent(new Event("flowops:session-expired"));
+    await ensureSession();
+    return request<T>(path, init, false);
   }
   if (!response.ok) {
     const body = await response.json().catch(() => null) as { detail?: string } | null;
@@ -69,4 +74,27 @@ export const api = {
 };
 
 export function setSession(session: ApiSession | null): void { writeSession(session); }
+
+let bootstrapping: Promise<ApiSession> | null = null;
+
+/** This space belongs to one person, so there is no sign-in screen: open the owner's session. */
+export async function ensureSession(): Promise<ApiSession> {
+  const existing = readSession();
+  if (existing?.access_token) return existing;
+  if (!bootstrapping) {
+    bootstrapping = (async () => {
+      const response = await fetch(`${API_BASE}/auth/personal-session`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store",
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => null) as { detail?: string } | null;
+        throw new Error(body?.detail || "Could not open your personal space.");
+      }
+      const session = (await response.json()) as ApiSession;
+      writeSession(session);
+      return session;
+    })().finally(() => { bootstrapping = null; });
+  }
+  return bootstrapping;
+}
 export const apiBase = API_BASE;

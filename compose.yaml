@@ -9,6 +9,9 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       ACCESS_TOKEN_MINUTES: ${ACCESS_TOKEN_MINUTES:-15}
       REFRESH_TOKEN_DAYS: ${REFRESH_TOKEN_DAYS:-30}
+      OWNER_EMAIL: ${OWNER_EMAIL:-owner@flowops.local}
+      OWNER_NAME: ${OWNER_NAME:-You}
+      OWNER_TIMEZONE: ${OWNER_TIMEZONE:-Asia/Karachi}
     ports:
       - "8000:8000"
     volumes:

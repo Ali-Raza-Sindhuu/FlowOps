@@ -1,8 +1,8 @@
+import secrets
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -11,10 +11,8 @@ from app.core.security import (
     create_refresh_token,
     hash_password,
     token_hash,
-    verify_password,
 )
 from app.models import RefreshToken, User
-from app.modules.auth.schemas import Login, Register
 from app.modules.spaces.service import create_personal_space
 from app.modules.users.schemas import UserView
 
@@ -34,44 +32,6 @@ def issue_tokens(user: User, db: Session) -> dict[str, str | int]:
         "token_type": "bearer",
         "expires_in": settings.access_token_minutes * 60,
     }
-
-
-def register(db: Session, data: Register) -> dict:
-    user = User(
-        email=data.email.lower(),
-        password_hash=hash_password(data.password),
-        display_name=data.display_name,
-        timezone=data.timezone,
-    )
-    try:
-        db.add(user)
-        db.flush()
-        space = create_personal_space(db, user)
-        payload = issue_tokens(user, db)
-        db.commit()
-        payload["user"] = UserView.model_validate(user).model_dump(mode="json")
-        payload["space_id"] = str(space.id)
-        return payload
-    except IntegrityError as exc:
-        db.rollback()
-        raise HTTPException(409, "An account with this email already exists") from exc
-    except Exception:
-        db.rollback()
-        raise
-
-
-def login(db: Session, data: Login) -> dict:
-    user = db.scalar(select(User).where(User.email == data.email.lower()))
-    if user is None or not verify_password(data.password, user.password_hash):
-        raise HTTPException(401, "Invalid email or password")
-    try:
-        payload = issue_tokens(user, db)
-        db.commit()
-        payload["user"] = UserView.model_validate(user).model_dump(mode="json")
-        return payload
-    except Exception:
-        db.rollback()
-        raise
 
 
 def rotate_refresh_token(db: Session, token: str) -> dict:
@@ -94,12 +54,33 @@ def rotate_refresh_token(db: Session, token: str) -> dict:
         raise
 
 
-def revoke_refresh_token(db: Session, user: User, token: str) -> None:
-    record = db.scalar(
-        select(RefreshToken).where(
-            RefreshToken.token_hash == token_hash(token), RefreshToken.user_id == user.id
+def personal_session(db: Session) -> dict:
+    """Open the single owner's session.
+
+    This app runs as a private, single-person space, so there is no sign-in
+    screen. The owner account and personal space are created on first use.
+    """
+    user = db.scalar(select(User).where(User.email == settings.owner_email))
+    created_space = None
+    if user is None:
+        user = User(
+            email=settings.owner_email,
+            password_hash=hash_password(secrets.token_urlsafe(32)),
+            display_name=settings.owner_name,
+            timezone=settings.owner_timezone,
         )
-    )
-    if record is not None and record.revoked_at is None:
-        record.revoked_at = datetime.now(UTC)
+        db.add(user)
+        db.flush()
+        created_space = create_personal_space(db, user)
+    if not user.is_active:
+        raise HTTPException(403, "The owner account is inactive")
+    try:
+        payload = issue_tokens(user, db)
         db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    payload["user"] = UserView.model_validate(user).model_dump(mode="json")
+    if created_space is not None:
+        payload["space_id"] = str(created_space.id)
+    return payload
