@@ -1,26 +1,26 @@
 """Central model registry for Alembic and application imports."""
 
-from app.modules.activities.models import ActivityEvent
-from app.modules.areas.models import LifeArea
+from app.modules.accounts.models import Account, AccountTransfer
 from app.modules.auth.models import RefreshToken
-from app.modules.goals.models import Goal, Milestone
-from app.modules.habits.models import Habit, HabitLog
-from app.modules.schedules.models import ScheduleEntry
+from app.modules.expenses.models import Expense, ExpenseCategory
+from app.modules.income.models import Income
+from app.modules.notifications.models import Notification, NotificationAction
+from app.modules.savings.models import SavingsContribution, SavingsGoal
 from app.modules.spaces.models import Space, SpaceMember
-from app.modules.tasks.models import Task
 from app.modules.users.models import User
 
 __all__ = [
-    "ActivityEvent",
-    "Goal",
-    "Habit",
-    "HabitLog",
-    "LifeArea",
-    "Milestone",
+    "Account",
+    "AccountTransfer",
+    "Expense",
+    "ExpenseCategory",
+    "Income",
+    "Notification",
+    "NotificationAction",
     "RefreshToken",
-    "ScheduleEntry",
+    "SavingsContribution",
+    "SavingsGoal",
     "Space",
     "SpaceMember",
-    "Task",
     "User",
 ]

@@ -3,15 +3,7 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.common.resources import _space
-from app.models import LifeArea, Space, SpaceMember, User
-
-DEFAULT_AREAS = [
-    ("Work", "work", "briefcase"),
-    ("Education", "education", "book"),
-    ("Health & Fitness", "health-fitness", "dumbbell"),
-    ("Home", "home", "house"),
-    ("Personal", "personal", "sparkles"),
-]
+from app.models import Space, SpaceMember, User
 
 
 def create_personal_space(db: Session, user: User) -> Space:
@@ -19,12 +11,6 @@ def create_personal_space(db: Session, user: User) -> Space:
     db.add(space)
     db.flush()
     db.add(SpaceMember(space_id=space.id, user_id=user.id, role="owner"))
-    db.add_all(
-        [
-            LifeArea(space_id=space.id, name=name, slug=slug, icon=icon, sort_order=index)
-            for index, (name, slug, icon) in enumerate(DEFAULT_AREAS)
-        ]
-    )
     return space
 
 

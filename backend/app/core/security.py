@@ -5,7 +5,6 @@ from uuid import UUID
 
 import jwt
 from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError
 
 from app.core.config import settings
 
@@ -15,13 +14,6 @@ _algorithm = "HS256"
 
 def hash_password(password: str) -> str:
     return _hasher.hash(password)
-
-
-def verify_password(password: str, hashed: str) -> bool:
-    try:
-        return _hasher.verify(hashed, password)
-    except VerifyMismatchError:
-        return False
 
 
 def token_hash(token: str) -> str:

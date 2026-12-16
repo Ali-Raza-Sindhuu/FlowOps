@@ -3,21 +3,19 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.modules.activities.router import router as activities_router
-from app.modules.analytics.router import router as analytics_router
-from app.modules.areas.router import router as areas_router
+from app.modules.accounts.router import router as accounts_router
 from app.modules.auth.router import router as auth_router
-from app.modules.goals.router import router as goals_router
-from app.modules.habits.router import router as habits_router
-from app.modules.schedules.router import router as schedules_router
+from app.modules.expenses.router import router as expenses_router
+from app.modules.income.router import router as income_router
+from app.modules.notifications.router import router as notifications_router
+from app.modules.savings.router import router as savings_router
 from app.modules.spaces.router import router as spaces_router
-from app.modules.tasks.router import router as tasks_router
 from app.modules.users.router import router as users_router
 
 app = FastAPI(
     title="FlowOps API",
-    version="1.0.0",
-    description="Private personal life operating system API",
+    version="2.0.0",
+    description="Private personal expenses, income and savings tracker",
 )
 
 
@@ -38,10 +36,8 @@ def database_health(db: Session = Depends(get_db)) -> dict[str, str]:
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(users_router, prefix="/api/v1")
 app.include_router(spaces_router, prefix="/api/v1")
-app.include_router(areas_router, prefix="/api/v1")
-app.include_router(goals_router, prefix="/api/v1")
-app.include_router(tasks_router, prefix="/api/v1")
-app.include_router(habits_router, prefix="/api/v1")
-app.include_router(schedules_router, prefix="/api/v1")
-app.include_router(activities_router, prefix="/api/v1")
-app.include_router(analytics_router, prefix="/api/v1")
+app.include_router(expenses_router, prefix="/api/v1")
+app.include_router(income_router, prefix="/api/v1")
+app.include_router(savings_router, prefix="/api/v1")
+app.include_router(accounts_router, prefix="/api/v1")
+app.include_router(notifications_router, prefix="/api/v1")
